@@ -1,0 +1,70 @@
+{
+  "clinic_name": "BrightSmile Dental Clinic",
+  "appointments": [
+    {
+      "id": "APT-101",
+      "patient_name": "Aarav Mehta",
+      "phone": "+91-98765-43210",
+      "service": "Routine Checkup",
+      "slot": "Tomorrow, 10:30 AM",
+      "status": "Pending"
+    },
+    {
+      "id": "APT-102",
+      "patient_name": "Priya Nair",
+      "phone": "+91-91234-56789",
+      "service": "Teeth Cleaning",
+      "slot": "Tomorrow, 2:00 PM",
+      "status": "Confirmed"
+    },
+    {
+      "id": "APT-103",
+      "patient_name": "Rohan Verma",
+      "phone": "+91-99887-76655",
+      "service": "Root Canal Follow-up",
+      "slot": "Friday, 11:00 AM",
+      "status": "Confirmed"
+    },
+    {
+      "id": "APT-104",
+      "patient_name": "Sneha Rao",
+      "phone": "+91-90011-22334",
+      "service": "Braces Consultation",
+      "slot": "Saturday, 4:00 PM",
+      "status": "Pending"
+    }
+  ],
+  "available_slots": [
+    "Tomorrow, 12:00 PM",
+    "Tomorrow, 4:30 PM",
+    "Friday, 9:30 AM",
+    "Friday, 3:00 PM",
+    "Saturday, 11:00 AM"
+  ],
+  "call_logs": [
+    {
+      "time": "10:33:01",
+      "patient": "Rohan Verma",
+      "action": "Cancelled",
+      "notes": "Patient decided not to reschedule."
+    },
+    {
+      "time": "10:35:30",
+      "patient": "Aarav Mehta",
+      "action": "Appointment Confirmed",
+      "notes": "Patient confirmed routine checkup for tomorrow at 10:30 AM. No further assistance needed."
+    },
+    {
+      "time": "10:42:43",
+      "patient": "Rohan Verma",
+      "action": "Confirmed",
+      "notes": "Confirmed APT-103 (Friday, 11:00 AM)"
+    },
+    {
+      "time": "10:42:44",
+      "patient": "Rohan Verma",
+      "action": "Confirmed",
+      "notes": "Patient confirmed Root Canal Follow-up for Friday, 11:00 AM."
+    }
+  ]
+}

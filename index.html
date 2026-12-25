@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>BrightSmile — Agentic AI Calling Agent</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: system-ui, sans-serif; background: #0f172a; color: #e2e8f0; }
+    header { padding: 14px 20px; border-bottom: 1px solid #334155; display: flex; justify-content: space-between; align-items: center; }
+    .badge { font-size: 12px; background: #064e3b; color: #6ee7b7; padding: 4px 10px; border-radius: 999px; }
+    .grid { display: grid; grid-template-columns: 1fr 1.15fr; gap: 16px; padding: 16px; height: calc(100vh - 60px); }
+    .panel { background: #1e293b; border: 1px solid #334155; border-radius: 12px; padding: 14px; display: flex; flex-direction: column; overflow: hidden; }
+    h3 { margin: 0 0 10px; font-size: 14px; color: #93c5fd; text-transform: uppercase; letter-spacing: 0.04em; }
+    .log { flex: 1; overflow-y: auto; background: #0f172a; border-radius: 8px; padding: 10px; font-size: 13px; margin-bottom: 10px; }
+    .msg { margin-bottom: 8px; padding: 8px 10px; border-radius: 8px; line-height: 1.4; }
+    .user { background: #1d4ed8; margin-left: 16%; }
+    .agent { background: #334155; margin-right: 16%; }
+    .row { display: flex; gap: 8px; flex-wrap: wrap; }
+    input { flex: 1; padding: 9px 10px; border-radius: 8px; border: 1px solid #475569; background: #0f172a; color: #e2e8f0; }
+    button { padding: 8px 12px; border-radius: 8px; border: none; background: #2563eb; color: white; cursor: pointer; font-weight: 600; font-size: 12px; }
+    button.amber { background: #d97706; }
+    button.green { background: #059669; }
+    button.slate { background: #475569; }
+    button.sm { padding: 5px 8px; font-size: 11px; }
+    table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+    th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid #334155; }
+    th { color: #94a3b8; font-weight: 600; }
+    .pill { padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 600; }
+    .Confirmed { background: #065f46; color: #6ee7b7; }
+    .Rescheduled { background: #1e3a8a; color: #93c5fd; }
+    .Pending, .Needs { background: #78350f; color: #fde68a; }
+    .trace-box { background: #0f172a; border-radius: 8px; padding: 8px; overflow-y: auto; max-height: 180px; font-size: 12px; }
+    .trace-item { border-left: 3px solid #22c55e; padding: 6px 8px; margin-bottom: 6px; background: #1e293b; border-radius: 4px; }
+    .scroll { overflow-y: auto; flex: 1; }
+  </style>
+</head>
+<body>
+  <header>
+    <div><strong>BrightSmile Dental Clinic</strong> — Agentic AI Calling Agent (Maya)</div>
+    <div id="statusBadge" class="badge">Idle • Ready for Call</div>
+  </header>
+
+  <div class="grid">
+    <div class="panel">
+      <h3>Live Call Transcript</h3>
+      <div id="chatLog" class="log"></div>
+      <div class="row" style="margin-bottom:8px">
+        <input id="userInput" type="text" placeholder="Type or click Speak..." />
+        <button id="sendBtn">Send</button>
+        <button id="micBtn" class="amber">Speak</button>
+        <button id="resetBtn" class="slate">New Call</button>
+      </div>
+      <h3>Agent Tool Trace (ReAct Loop)</h3>
+      <div id="traceBox" class="trace-box">
+        <div style="color:#64748b">Tool calls (lookup, confirm, reschedule, log) will appear here live.</div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <h3>Live Appointments (dummy_data.json) — Click "Call" for Outbound</h3>
+      <div class="scroll" style="margin-bottom:12px">
+        <table>
+          <thead>
+            <tr><th>ID</th><th>Patient</th><th>Service</th><th>Slot</th><th>Status</th><th>Outbound</th></tr>
+          </thead>
+          <tbody id="aptBody"></tbody>
+        </table>
+      </div>
+
+      <h3>Available Reschedule Slots</h3>
+      <div id="slotsBox" style="font-size:12px;color:#cbd5e1;margin-bottom:12px"></div>
+
+      <h3>Saved Call Logs</h3>
+      <div id="logBox" class="trace-box" style="max-height:130px">
+        <div style="color:#64748b">No calls logged yet.</div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let history = [];
+    let activePatient = null;
+
+    const chatLog = document.getElementById('chatLog');
+    const userInput = document.getElementById('userInput');
+    const traceBox = document.getElementById('traceBox');
+    const aptBody = document.getElementById('aptBody');
+    const slotsBox = document.getElementById('slotsBox');
+    const logBox = document.getElementById('logBox');
+    const statusBadge = document.getElementById('statusBadge');
+
+    function addMsg(role, text) {
+      const div = document.createElement('div');
+      div.className = 'msg ' + role;
+      div.textContent = (role === 'user' ? 'Caller: ' : 'Maya (AI): ') + text;
+      chatLog.appendChild(div);
+      chatLog.scrollTop = chatLog.scrollHeight;
+    }
+
+    function speak(text) {
+      if ('speechSynthesis' in window) {
+        window.speechSynthesis.cancel();
+        const u = new SpeechSynthesisUtterance(text);
+        u.rate = 1.02;
+        window.speechSynthesis.speak(u);
+      }
+    }
+
+    function renderTrace(items) {
+      if (!items || !items.length) return;
+      if (traceBox.textContent.includes('will appear here')) traceBox.innerHTML = '';
+      items.forEach(t => {
+        const div = document.createElement('div');
+        div.className = 'trace-item';
+        div.innerHTML = `<strong>${t.tool}</strong><br/><span style="color:#94a3b8">${t.thought || ''}</span><br/><code>${JSON.stringify(t.args || {})} -> ${JSON.stringify(t.result || {})}</code>`;
+        traceBox.prepend(div);
+      });
+    }
+
+    function renderData(data) {
+      aptBody.innerHTML = data.appointments.map(a => {
+        const cls = a.status.split(' ')[0];
+        return `<tr>
+          <td>${a.id}</td>
+          <td><strong>${a.patient_name}</strong><br/><span style="color:#94a3b8;font-size:11px">${a.phone}</span></td>
+          <td>${a.service}</td>
+          <td>${a.slot}</td>
+          <td><span class="pill ${cls}">${a.status}</span></td>
+          <td><button class="green sm" onclick="dialOutbound('${a.id}')">Call</button></td>
+        </tr>`;
+      }).join('');
+
+      slotsBox.textContent = data.available_slots.join('  •  ');
+
+      if (data.call_logs.length) {
+        logBox.innerHTML = data.call_logs.slice().reverse().map(l =>
+          `<div class="trace-item"><strong>[${l.time}] ${l.patient} — ${l.action}</strong><br/><span style="color:#cbd5e1">${l.notes}</span></div>`
+        ).join('');
+      }
+    }
+
+    async function loadInitial() {
+      const res = await fetch('/api/data');
+      renderData(await res.json());
+    }
+
+    window.dialOutbound = async (appointmentId) => {
+      history = [];
+      chatLog.innerHTML = '';
+      statusBadge.textContent = `On Outbound Call (${appointmentId})`;
+      const res = await fetch('/api/call/outbound', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ appointment_id: appointmentId })
+      });
+      const data = await res.json();
+      activePatient = data.appointment.patient_name;
+      history.push({ role: 'agent', text: data.reply_text });
+      addMsg('agent', data.reply_text);
+      speak(data.reply_text);
+      renderTrace(data.tool_trace);
+      renderData(data.data);
+    };
+
+    async function sendTurn(text) {
+      if (!text.trim()) return;
+      statusBadge.textContent = 'AI Thinking...';
+      addMsg('user', text);
+      userInput.value = '';
+      const res = await fetch('/api/call/turn', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ history, user_message: text, active_patient: activePatient })
+      });
+      const data = await res.json();
+      history.push({ role: 'user', text });
+      history.push({ role: 'agent', text: data.reply_text });
+      addMsg('agent', data.reply_text);
+      speak(data.reply_text);
+      renderTrace(data.tool_trace);
+      renderData(data.data);
+      statusBadge.textContent = data.call_ended ? 'Call Completed • Logged' : 'On Call';
+    }
+
+    document.getElementById('sendBtn').onclick = () => sendTurn(userInput.value);
+    userInput.addEventListener('keydown', e => { if (e.key === 'Enter') sendTurn(userInput.value); });
+
+    document.getElementById('resetBtn').onclick = () => {
+      history = [];
+      activePatient = null;
+      chatLog.innerHTML = '';
+      statusBadge.textContent = 'Idle • Ready for Call';
+    };
+
+    document.getElementById('micBtn').onclick = () => {
+      const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SR) return alert('Use Chrome or Edge for voice, or type instead.');
+      const rec = new SR();
+      rec.lang = 'en-US';
+      statusBadge.textContent = 'Listening...';
+      rec.onresult = e => sendTurn(e.results[0][0].transcript);
+      rec.onerror = () => { statusBadge.textContent = 'Idle • Ready for Call'; };
+      rec.start();
+    };
+
+    loadInitial();
+  </script>
+</body>
+</html>
